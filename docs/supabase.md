@@ -82,18 +82,25 @@ Supabase가 키 체계를 바꾸는 중이라 프로젝트를 만든 시점에 �
 ## 3. 테이블 만들기
 
 왼쪽 메뉴 **SQL Editor** → **New query**.
-아래 두 파일을 **순서대로**, 한 번에 하나씩 통째로 복사해 붙여넣고 **Run** (⌘/Ctrl+Enter).
+아래 세 파일을 **순서대로**, 한 번에 하나씩 통째로 복사해 붙여넣고 **Run** (⌘/Ctrl+Enter).
 
 | 순서 | 파일 | 내용 |
 |---|---|---|
 | 1 | `supabase/migrations/0001_init.sql` | 테이블 6개 (`teams` `games` `rooms` `room_games` `participants` `votes`) + RLS |
-| 2 | `supabase/seed/teams.sql` | KBO 10구단 |
+| 2 | `supabase/migrations/0002_fk_indexes.sql` | 외래 키 인덱스 2개 |
+| 3 | `supabase/seed/teams.sql` | KBO 10구단 |
 
 `Success. No rows returned` 가 뜨면 성공입니다.
 
 **확인**: **Table Editor** → `teams` 테이블에 10개 행이 있으면 됩니다.
 
-> 두 파일 모두 **몇 번을 다시 실행해도 안전합니다.**
+### 제대로 됐는지 점검하기 (선택)
+
+`supabase/tests/schema_test.sql` 을 붙여넣고 Run 하면 제약조건·upsert·삭제 연쇄·RLS(anon 키로
+못 읽고 못 쓰는지)를 한 번에 확인합니다. 끝까지 가면 `ALL PASSED` 가 나오고, 한 트랜잭션 안에서
+돌다 되돌리므로 **데이터는 남지 않습니다.**
+
+> 세 파일 모두 **몇 번을 다시 실행해도 안전합니다.**
 > `create table if not exists` / `on conflict do update` 로 쓰여 있습니다.
 
 ---

@@ -61,11 +61,14 @@ cp .env.example .env.local
 
 ### 4. 테이블 만들기 (SQL Editor)
 
-왼쪽 메뉴의 **SQL Editor** → **New query**. 아래 두 파일을 **순서대로**, 한 번에 하나씩
+왼쪽 메뉴의 **SQL Editor** → **New query**. 아래 세 파일을 **순서대로**, 한 번에 하나씩
 통째로 복사해 붙여넣고 **Run**을 누릅니다.
 
 1. `supabase/migrations/0001_init.sql` — 테이블 6개와 RLS
-2. `supabase/seed/teams.sql` — KBO 10구단
+2. `supabase/migrations/0002_fk_indexes.sql` — 외래 키 인덱스
+3. `supabase/seed/teams.sql` — KBO 10구단
+
+(선택) `supabase/tests/schema_test.sql` 을 실행해 `ALL PASSED` 가 나오면 스키마·RLS가 제대로 걸린 것입니다.
 
 성공하면 `Success. No rows returned` 가 뜹니다. 왼쪽 **Table Editor**에서 `teams` 테이블에
 10개 행이 들어있으면 성공입니다.
