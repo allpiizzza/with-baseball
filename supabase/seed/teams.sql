@@ -1,7 +1,7 @@
 -- KBO 10구단 시드. 마이그레이션(0001_init.sql) 실행 후 한 번 돌리면 된다.
 -- 팀 코드는 KBO 공식 사이트에서 쓰는 코드를 그대로 따랐다 (두산=OB, KIA=HT, SSG=SK, 키움=WO).
 
-insert into teams (id, name, short_name, color, home_stadium, sort_order) values
+insert into with_baseball.teams (id, name, short_name, color, home_stadium, sort_order) values
   ('LG', 'LG 트윈스',   'LG',  '#C30452', '잠실',                    1),
   ('OB', '두산 베어스', '두산', '#131230', '잠실',                    2),
   ('HT', 'KIA 타이거즈', 'KIA', '#EA0029', '광주-기아 챔피언스 필드', 3),

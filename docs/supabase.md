@@ -86,13 +86,28 @@ Supabase가 키 체계를 바꾸는 중이라 프로젝트를 만든 시점에 �
 
 | 순서 | 파일 | 내용 |
 |---|---|---|
-| 1 | `supabase/migrations/0001_init.sql` | 테이블 6개 (`teams` `games` `rooms` `room_games` `participants` `votes`) + RLS |
+| 1 | `supabase/migrations/0001_init.sql` | `with_baseball` 스키마와 테이블 6개 (`teams` `games` `rooms` `room_games` `participants` `votes`) + RLS·권한 |
 | 2 | `supabase/migrations/0002_fk_indexes.sql` | 외래 키 인덱스 2개 |
 | 3 | `supabase/seed/teams.sql` | KBO 10구단 |
 
 `Success. No rows returned` 가 뜨면 성공입니다.
 
-**확인**: **Table Editor** → `teams` 테이블에 10개 행이 있으면 됩니다.
+**확인**: **Table Editor** 위쪽 스키마 선택에서 `with_baseball` 을 고르고 → `teams` 테이블에 10개 행이 있으면 됩니다.
+
+### 테이블이 public 이 아니라 with_baseball 스키마에 있는 이유
+
+다른 앱과 같은 Supabase 프로젝트를 나눠 써도(무료 플랜은 프로젝트 2개까지) 테이블 이름이
+부딪히지 않게 하려고, 모든 테이블을 `with_baseball` 스키마에 만듭니다. 앱은
+`src/lib/supabase/server.ts` 에서 이 스키마를 지정해 접속합니다.
+
+그래서 **한 번은 대시보드에서 스키마를 API에 노출**해야 합니다.
+
+1. **Project Settings** → **Data API** (또는 **API**) → **Exposed schemas**
+2. `with_baseball` 을 추가하고 **Save**
+
+이 설정은 PostgREST가 이 스키마를 받아주게 할 뿐, 아무에게나 열어주지 않습니다.
+`0001_init.sql` 이 `anon` / `authenticated` 의 스키마 사용 권한을 빼두었기 때문에 publishable
+(anon) 키로 요청하면 `permission denied` 가 납니다. 서버의 secret 키만 들어갑니다.
 
 ### 제대로 됐는지 점검하기 (선택)
 
@@ -118,7 +133,7 @@ SQL Editor에 `supabase/seed/games.example.sql` 을 붙여넣고 Run.
 같은 파일의 `values` 목록만 실제 일정으로 바꿔서 실행합니다.
 
 ```sql
-insert into games (season, game_date, start_time, home_team_id, away_team_id, stadium, external_key)
+insert into with_baseball.games (season, game_date, start_time, home_team_id, away_team_id, stadium, external_key)
 values
   (2026, '2026-04-01', '18:30', 'LG', 'OB', '잠실', '2026-04-01-OB-LG-0'),
   (2026, '2026-04-02', '18:30', 'LG', 'OB', '잠실', '2026-04-02-OB-LG-0')
@@ -132,7 +147,7 @@ on conflict (external_key) do update set
   updated_at   = now();
 ```
 
-**한두 경기만** 급하게 넣을 땐 Table Editor → `games` → **Insert row** 로 직접 넣어도 됩니다.
+**한두 경기만** 급하게 넣을 땐 Table Editor → (스키마 `with_baseball`) → `games` → **Insert row** 로 직접 넣어도 됩니다.
 그때도 `external_key`는 아래 규칙대로 채워주세요.
 
 ### external_key 규칙 (중요)
@@ -190,6 +205,9 @@ Next.js 서버  ───▶  Supabase       (service-role 키로만)
 `src/lib/supabase/server.ts` 의 클라이언트를 통해서만 일어나고, 그 파일은 `server-only`
 를 import 해서 클라이언트 번들에 섞이면 빌드가 깨지도록 해뒀습니다.
 
+**테이블은 `with_baseball` 스키마에 있고, 그 스키마는 서버만 들어갈 수 있습니다.**
+`anon` / `authenticated` 에는 스키마 사용 권한이 없고, 그 안의 테이블은 다시 RLS로 잠겨 있습니다.
+
 **테이블은 RLS deny-by-default로 잠겨 있습니다.** `0001_init.sql` 마지막에 여섯 테이블
 모두 `enable row level security` 를 걸어두고 **정책은 하나도 만들지 않았습니다.**
 정책이 없다 = anon 키로는 아무것도 읽거나 쓸 수 없다는 뜻입니다. service-role 키만
@@ -229,10 +247,20 @@ cat .env.local          # 두 값이 다 채워져 있는지
 - 키 앞뒤 공백·따옴표가 섞여 있지 않은지 확인하세요
 - **`.env.local` 을 고쳤으면 `npm run dev` 를 껐다 켜야 합니다** (환경변수는 시작할 때 읽습니다)
 
-### `relation "teams" does not exist`
+### `Invalid schema: with_baseball` / `PGRST106`
+
+Data API에 스키마를 노출하지 않은 상태입니다. 3번 단계의
+[스키마 노출](#테이블이-public-이-아니라-with_baseball-스키마에-있는-이유)을 하세요.
+
+### `relation "with_baseball.teams" does not exist`
 
 3번 단계(테이블 만들기)를 안 했거나 실패한 상태입니다.
 SQL Editor에서 `0001_init.sql` 을 다시 실행하세요.
+
+### `permission denied for schema with_baseball`
+
+서버가 secret(service_role) 키가 아니라 publishable/anon 키로 붙고 있습니다.
+`.env.local` 의 `SUPABASE_SERVICE_ROLE_KEY` 를 확인하세요.
 
 ### `/games` 는 열리는데 경기가 하나도 없다
 
@@ -247,7 +275,7 @@ SQL Editor에서 `0001_init.sql` 을 다시 실행하세요.
 ### 처음부터 다시 하고 싶다
 
 ```sql
-drop table if exists votes, participants, room_games, rooms, games, teams cascade;
+drop schema if exists with_baseball cascade;   -- with-baseball 테이블만 지웁니다. 같은 프로젝트의 다른 앱은 그대로
 ```
 그다음 3번 단계부터 다시.
 
@@ -255,9 +283,12 @@ drop table if exists votes, participants, room_games, rooms, games, teams cascad
 
 ## 데이터 다루기 치트시트
 
-SQL Editor에 붙여넣어 쓰세요.
+SQL Editor에 붙여넣어 쓰세요. 테이블이 `with_baseball` 스키마에 있으므로 **맨 위 `set search_path` 줄을
+같이** 실행해야 합니다.
 
 ```sql
+set search_path to with_baseball;
+
 -- 등록된 경기 수와 기간
 select count(*) as 경기수, min(game_date) as 시작, max(game_date) as 끝 from games;
 

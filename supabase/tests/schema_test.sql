@@ -1,10 +1,13 @@
 -- with-baseball DB 점검 스크립트
 --
--- 0001_init.sql + seed/teams.sql 을 적용한 DB에서 실행합니다 (SQL Editor에 통째로 붙여넣고 Run).
+-- 0001_init.sql, 0002_fk_indexes.sql, seed/teams.sql 을 적용한 DB에서 실행합니다 (SQL Editor에 통째로 붙여넣고 Run).
 -- 전부 한 트랜잭션 안에서 돌고 마지막에 ROLLBACK 하므로 데이터가 남지 않습니다.
 -- 실패하면 어떤 항목이 틀렸는지 에러 메시지로 멈추고, 끝까지 가면 'ALL PASSED' 가 찍힙니다.
 
 begin;
+
+-- 테이블은 with_baseball 스키마에 있다. 이 트랜잭션 안에서만 스키마 이름을 생략한다.
+set local search_path to with_baseball, public;
 
 create temp table _t (k text primary key, v uuid) on commit drop;
 grant all on _t to anon, authenticated, service_role;
@@ -123,31 +126,42 @@ do $$ begin
 end $$;
 
 -- ---------------------------------------------------------------------------
--- 6. RLS: anon / authenticated 키로는 아무것도 못 읽고 못 쓴다
+-- 6. 잠금: anon / authenticated 키로는 스키마에 들어오지도 못하고, RLS 도 전부 켜져 있다
 -- ---------------------------------------------------------------------------
-set local role anon;
 do $$ begin
-  assert (select count(*) from teams) = 0, 'anon 이 teams 를 읽음';
-  assert (select count(*) from games) = 0, 'anon 이 games 를 읽음';
-  assert (select count(*) from rooms) = 0, 'anon 이 rooms 를 읽음';
-  assert (select count(*) from room_games) = 0, 'anon 이 room_games 를 읽음';
-  assert (select count(*) from participants) = 0, 'anon 이 participants 를 읽음';
-  assert (select count(*) from votes) = 0, 'anon 이 votes 를 읽음';
+  assert (
+    select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'with_baseball' and c.relkind = 'r' and c.relrowsecurity
+  ) = 6, 'RLS 가 꺼진 테이블이 있음';
+  assert not has_schema_privilege('anon', 'with_baseball', 'USAGE'), 'anon 에 스키마 권한이 있음';
+  assert not has_schema_privilege('authenticated', 'with_baseball', 'USAGE'), 'authenticated 에 스키마 권한이 있음';
+  assert has_schema_privilege('service_role', 'with_baseball', 'USAGE'), 'service_role 에 스키마 권한이 없음';
+end $$;
+
+set local role anon;
+do $$ declare t text;
+begin
+  foreach t in array array['teams','games','rooms','room_games','participants','votes'] loop
+    begin
+      execute format('select count(*) from with_baseball.%I', t);
+      raise exception 'anon 이 % 를 읽음', t;
+    exception when insufficient_privilege then null; end;
+  end loop;
   begin
-    insert into rooms (slug, title) values ('anonroom', 'x');
+    insert into with_baseball.rooms (slug, title) values ('anonroom', 'x');
     raise exception 'anon 이 rooms 에 씀';
   exception when insufficient_privilege then null; end;
-  update votes set value = 'no';      -- 보이는 행이 없으니 0행
-  assert not found, 'anon 이 votes 를 고침';
 end $$;
 reset role;
 
 set local role authenticated;
 do $$ begin
-  assert (select count(*) from rooms) = 0, 'authenticated 가 rooms 를 읽음';
-  assert (select count(*) from participants) = 0, 'authenticated 가 participants 를 읽음';
   begin
-    insert into participants (room_id, nickname) values (gen_random_uuid(), 'x');
+    perform count(*) from with_baseball.participants;
+    raise exception 'authenticated 가 participants 를 읽음';
+  exception when insufficient_privilege then null; end;
+  begin
+    insert into with_baseball.participants (room_id, nickname) values (gen_random_uuid(), 'x');
     raise exception 'authenticated 가 participants 에 씀';
   exception when insufficient_privilege then null; end;
 end $$;

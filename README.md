@@ -64,13 +64,17 @@ cp .env.example .env.local
 왼쪽 메뉴의 **SQL Editor** → **New query**. 아래 세 파일을 **순서대로**, 한 번에 하나씩
 통째로 복사해 붙여넣고 **Run**을 누릅니다.
 
-1. `supabase/migrations/0001_init.sql` — 테이블 6개와 RLS
+1. `supabase/migrations/0001_init.sql` — `with_baseball` 스키마, 테이블 6개, RLS
 2. `supabase/migrations/0002_fk_indexes.sql` — 외래 키 인덱스
 3. `supabase/seed/teams.sql` — KBO 10구단
 
 (선택) `supabase/tests/schema_test.sql` 을 실행해 `ALL PASSED` 가 나오면 스키마·RLS가 제대로 걸린 것입니다.
 
-성공하면 `Success. No rows returned` 가 뜹니다. 왼쪽 **Table Editor**에서 `teams` 테이블에
+그다음 **Project Settings → Data API → Exposed schemas** 에 `with_baseball` 을 추가하고 Save 합니다.
+테이블이 `public` 이 아니라 `with_baseball` 스키마에 있어서(같은 프로젝트를 다른 앱과 나눠 써도 부딪히지
+않게) 이걸 해야 앱이 접근할 수 있습니다. publishable(anon) 키로는 여전히 아무것도 못 합니다.
+
+성공하면 `Success. No rows returned` 가 뜹니다. 왼쪽 **Table Editor**에서 스키마를 `with_baseball` 로 바꾸고 `teams` 테이블에
 10개 행이 들어있으면 성공입니다.
 
 > 둘 다 몇 번을 다시 실행해도 안전합니다 (`create table if not exists`, `on conflict do update`).
@@ -103,7 +107,7 @@ http://localhost:3000
 실제 일정으로 바꿔 실행하면 됩니다.
 
 ```sql
-insert into games (season, game_date, start_time, home_team_id, away_team_id, stadium, external_key)
+insert into with_baseball.games (season, game_date, start_time, home_team_id, away_team_id, stadium, external_key)
 values
   (2026, '2026-04-01', '18:30', 'LG', 'OB', '잠실', '2026-04-01-OB-LG-0')
 on conflict (external_key) do update set
@@ -111,7 +115,7 @@ on conflict (external_key) do update set
   stadium = excluded.stadium, updated_at = now();
 ```
 
-**한두 건**은 Table Editor에서 `games` 행을 직접 추가해도 됩니다.
+**한두 건**은 Table Editor(스키마 `with_baseball`)에서 `games` 행을 직접 추가해도 됩니다.
 
 #### external_key 규칙
 
