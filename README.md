@@ -81,6 +81,8 @@ cp .env.example .env.local
 
 ### 5. 경기 넣기
 
+2027 시즌 일정은 `supabase/seed/games_2027.sql` 을 실행하면 675경기(8월 29일까지 우선 편성분)가 들어갑니다.
+
 아직 경기가 없으면 화면이 비어 있습니다. 같은 SQL Editor에서
 `supabase/seed/games.example.sql` 을 붙여넣고 Run 하면 샘플 5경기가 들어갑니다.
 실제 일정을 넣는 방법은 아래 [경기 일정 넣기](#경기-일정-넣기)를 보세요.
