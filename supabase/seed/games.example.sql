@@ -16,7 +16,7 @@
 --
 -- start_time 은 시간 미정이면 null 로 두면 된다.
 
-insert into games (season, game_date, start_time, home_team_id, away_team_id, stadium, external_key)
+insert into with_baseball.games (season, game_date, start_time, home_team_id, away_team_id, stadium, external_key)
 values
   (2026, '2026-04-01', '18:30', 'LG', 'OB', '잠실',                    '2026-04-01-OB-LG-0'),
   (2026, '2026-04-02', '18:30', 'LG', 'OB', '잠실',                    '2026-04-02-OB-LG-0'),
